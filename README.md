@@ -1,0 +1,32 @@
+# vMix List Highlighter
+
+A Windows tray app that highlights the current clip in the vMix List panel and lets you reorder clips by dragging them.
+
+## Features
+
+- **Playback colors.** The current filename appears in bold white on red while playing and on blue when paused or finished. Disabled clips receive no highlight.
+- **Row tracking.** The highlight follows the clip as the list scrolls or advances. It stays visible when another app has focus and the row is still on screen.
+- **Drag-and-drop sorting.** Drag a clip to the gold insertion line. Use Ctrl-click for individual clips or Shift-click for a range, then drag the selection as a group. Clips keep their relative order. Release outside the list to cancel.
+- **Mouse-wheel scrolling.** The helper adds wheel scrolling on vMix 29 and uses native scrolling on vMix 30.
+
+## Run
+
+1. Enable the vMix Web Controller on port 8088. The helper reads playback status from `http://127.0.0.1:8088/api`.
+2. Run `ListHighlighter.exe` on the same PC, in the same Windows desktop session as vMix.
+3. Open the **List** panel in vMix and choose a List input.
+
+Right-click the tray icon and select **Start with Windows** to launch the helper at sign-in. Select **Exit highlighter** to close it. The helper can start before vMix.
+
+## Build
+
+From the project folder, run this in PowerShell on 64-bit Windows with the .NET Framework 4.x compiler installed:
+
+```powershell
+.\build.ps1
+```
+
+The script writes `ListHighlighter.exe` into the project folder.
+
+## Compatibility
+
+Highlighting and sorting have been tested on vMix 29 and 30. Native scrolling was verified on vMix 30.0.0.39. The latest version-detection change for vMix 29 was tested with a Windows list control; a live vMix 29 retest is pending.
