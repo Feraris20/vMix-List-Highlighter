@@ -33,7 +33,158 @@ partial class ListHighlighter : Form
     readonly HttpClient api = new HttpClient(new HttpClientHandler { UseProxy=false }) { Timeout=TimeSpan.FromMilliseconds(900) };
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval=350 };
     readonly NotifyIcon tray = new NotifyIcon();
+    sealed class WindowOwner : IWin32Window {
+        public WindowOwner(IntPtr handle){Handle=handle;}
+        public IntPtr Handle {get;private set;}
+    }
 
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr hwnd,System.Text.StringBuilder text,int capacity);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd,int index);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd,int index,int value);
+    [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr hwnd,uint color,byte alpha,uint flags);
+
+    [ComImport,Guid("56FDF344-FD6D-11D0-958A-006097C9A090")]
+    class TaskbarList {}
+
+    [ComImport,Guid("56FDF342-FD6D-11D0-958A-006097C9A090"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList {
+        void HrInit();
+        void AddTab(IntPtr window);
+        void DeleteTab(IntPtr window);
+    }
+
+    readonly Dictionary<IntPtr,int> fadedWindows=new Dictionary<IntPtr,int>();
+    readonly Dictionary<IntPtr,string> fadedTitles=new Dictionary<IntPtr,string>();
+    IntPtr autoHideSuppressed;
+    DateTime nextAutoHide;
+
+    static bool IsAutoHideInput(string caption){
+        return System.Text.RegularExpressions.Regex.IsMatch(caption,
+            @"^Input:\s+\d+\s+PINANDHIDEME\s*$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    }
+
+    void AutoHideNamedInput(){
+        if(DateTime.UtcNow<nextAutoHide)return;
+        nextAutoHide=DateTime.UtcNow.AddSeconds(1);
+        bool suppressedWindowStillOpen=false;
+        var title=new System.Text.StringBuilder(256);
+        EnumWindows((window,arg)=>{
+            if(!IsWindowVisible(window) || GetWindowText(window,title,title.Capacity)==0 ||
+               !IsAutoHideInput(title.ToString()))return true;
+            if(window==autoHideSuppressed){
+                suppressedWindowStillOpen=true;
+                return true;
+            }
+            if(fadedWindows.ContainsKey(window))return true;
+            int pid;GetWindowThreadProcessId(window,out pid);
+            try{
+                using(var process=Process.GetProcessById(pid)){
+                    if(!process.ProcessName.Equals("vMix64",StringComparison.OrdinalIgnoreCase))return true;
+                }
+                SetWindowFaded(window,true);
+            }catch(Exception ex){
+                autoHideSuppressed=window;
+                suppressedWindowStillOpen=true;
+                tray.ShowBalloonTip(3000,"Pin and Hide vMix Window",ex.Message,ToolTipIcon.Warning);
+            }
+            return true;
+        },IntPtr.Zero);
+        if(!suppressedWindowStillOpen)autoHideSuppressed=IntPtr.Zero;
+    }
+
+    void RestoreChangedInputWindows(){
+        if(fadedTitles.Count==0)return;
+        var title=new System.Text.StringBuilder(256);
+        foreach(var entry in fadedTitles.ToArray()){
+            if(!IsWindow(entry.Key)){
+                fadedWindows.Remove(entry.Key);
+                fadedTitles.Remove(entry.Key);
+            }else if(GetWindowText(entry.Key,title,title.Capacity)>0 && title.ToString()!=entry.Value){
+                try{
+                    SetWindowFaded(entry.Key,false);
+                    // The pin belongs to the old input, even when vMix reuses its window.
+                    SetWindowPos(entry.Key,new IntPtr(-2),0,0,0,0,0x13);
+                }
+                catch(Exception ex){Debug.WriteLine(ex);}
+            }
+        }
+    }
+
+    void SetWindowFaded(IntPtr window,bool hide){
+        const int extendedStyle=-20,layered=0x80000,transparent=0x20;
+        int original=0;
+        if(!hide && !fadedWindows.TryGetValue(window,out original))return;
+        if(hide){
+            original=GetWindowLong(window,extendedStyle);
+            if((original&layered)!=0)throw new InvalidOperationException("This window already uses transparency.");
+        }
+        var taskbar=(ITaskbarList)new TaskbarList();
+        try{
+            taskbar.HrInit();
+            if(hide){
+                SetWindowLong(window,extendedStyle,original|layered|transparent);
+                try{
+                    if(!SetLayeredWindowAttributes(window,0,1,2))
+                        throw new InvalidOperationException("Windows could not change opacity.");
+                    if(!SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x13))
+                        throw new InvalidOperationException("Windows could not pin this window.");
+                    taskbar.DeleteTab(window);
+                    fadedWindows.Add(window,original);
+                    var title=new System.Text.StringBuilder(256);
+                    GetWindowText(window,title,title.Capacity);
+                    fadedTitles.Add(window,title.ToString());
+                }catch{
+                    SetWindowLong(window,extendedStyle,original);
+                    SetWindowPos(window,new IntPtr((original&8)!=0?-1:-2),0,0,0,0,0x13);
+                    throw;
+                }
+            }else{
+                SetWindowLong(window,extendedStyle,(GetWindowLong(window,extendedStyle)&~(layered|transparent))|(original&transparent));
+                if((original&0x40000)!=0 || ((original&0x80)==0 && GetWindow(window,4)==IntPtr.Zero))
+                    taskbar.AddTab(window);
+                SetWindowPos(window,new IntPtr((original&8)!=0?-1:-2),0,0,0,0,0x13);
+                fadedWindows.Remove(window);
+                fadedTitles.Remove(window);
+            }
+        }finally{Marshal.ReleaseComObject(taskbar);}
+    }
+
+    void PopulateVmixWindows(MenuItem menu){
+        menu.MenuItems.Clear();
+        var ids=new HashSet<int>();
+        foreach(var process in Process.GetProcessesByName("vMix64")){
+            using(process)ids.Add(process.Id);
+        }
+        EnumWindows((window,arg)=>{
+            int pid; GetWindowThreadProcessId(window,out pid);
+            var owner=GetWindow(window,4); // GW_OWNER
+            if(!ids.Contains(pid) || !IsWindowVisible(window))return true;
+            var title=new System.Text.StringBuilder(256);
+            if(GetWindowText(window,title,title.Capacity)==0)return true;
+            var caption=title.ToString();
+            int ownerPid=0;
+            if(owner!=IntPtr.Zero)GetWindowThreadProcessId(owner,out ownerPid);
+            if(ownerPid!=pid && !caption.StartsWith("Input:",StringComparison.OrdinalIgnoreCase))return true;
+            var item=new MenuItem(caption.Replace("&","&&"));
+            item.Checked=fadedWindows.ContainsKey(window);
+            item.Click+=(sender,args)=>{
+                int currentPid;GetWindowThreadProcessId(window,out currentPid);
+                if(!IsWindow(window) || currentPid!=pid)return;
+                try{
+                    bool hide=!fadedWindows.ContainsKey(window);
+                    SetWindowFaded(window,hide);
+                    if(!hide && IsAutoHideInput(caption))autoHideSuppressed=window;
+                }
+                catch(Exception ex){tray.ShowBalloonTip(3000,"Pin and Hide vMix Window",ex.Message,ToolTipIcon.Warning);}
+            };
+            menu.MenuItems.Add(item);
+            return true;
+        },IntPtr.Zero);
+        if(menu.MenuItems.Count==0)
+            menu.MenuItems.Add(new MenuItem("Open a vMix input settings window first"){Enabled=false});
+    }
 
     string filename;
     int filenameWidth;
@@ -52,9 +203,29 @@ partial class ListHighlighter : Form
         row.Offset(view.Left,view.Top+(referenceTop-top)*row.Height);
         if(row.Top<view.Top || row.Bottom>view.Bottom){Hide();return;}
         Bounds=row;
-        if(!Visible)Show();
-        var above=GetWindow(trackedWindow,3);
-        if(above!=Handle)SetWindowPos(Handle,above,0,0,0,0,0x13);
+        ShowRowOverlay(trackedWindow);
+    }
+
+    IntPtr rowOverlayOwner;
+    bool RowIsUncovered(){
+        if(trackedList==IntPtr.Zero || !IsWindowVisible(trackedList))return false;
+        var row=Bounds;
+        // The click-through overlay is skipped by hit testing, exposing the window below it.
+        for(int sample=0;sample<=4;sample++){
+            var point=new Point(row.Left+1+(row.Width-3)*sample/4,row.Top+row.Height/2);
+            var hit=WindowFromPoint(point);
+            if(hit!=trackedList && !IsChild(trackedList,hit))return false;
+        }
+        return true;
+    }
+
+    void ShowRowOverlay(IntPtr owner){
+        if(!IsWindowVisible(owner) || IsIconic(owner) || !RowIsUncovered()){Hide();return;}
+        if(Visible && rowOverlayOwner!=owner)Hide();
+        if(!Visible){
+            Show(new WindowOwner(owner));
+            rowOverlayOwner=owner;
+        }
     }
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr param,IntPtr data);
     delegate IntPtr MouseCallback(int code,IntPtr message,IntPtr data);
@@ -122,14 +293,20 @@ partial class ListHighlighter : Form
                 }
             } catch(Exception ex){MessageBox.Show(ex.Message,"Start with Windows");}
         };
-        tray.ContextMenu=new ContextMenu(new[]{startup,new MenuItem("-"),new MenuItem("Exit highlighter",(s,e)=>Application.Exit())});
+        var pinWindow=new MenuItem("Pin and Hide vMix Window");
+        tray.ContextMenu=new ContextMenu(new[]{startup,pinWindow,new MenuItem("-"),
+            new MenuItem("Exit highlighter",(s,e)=>Application.Exit())});
         tray.ContextMenu.Popup+=(s,e)=>{
+            RestoreChangedInputWindows();
+            PopulateVmixWindows(pinWindow);
             using(var key=Registry.CurrentUser.OpenSubKey(runKey)){
                 startup.Checked=key!=null && key.GetValue(valueName)!=null;
             }
         };
         tray.Visible=true;
         timer.Tick+=async (s,e)=>{
+            RestoreChangedInputWindows();
+            AutoHideNamedInput();
             if(busy || gesture!=null || pendingDrop!=null || movingItems)return;
             busy=true;
             try {
@@ -165,10 +342,7 @@ partial class ListHighlighter : Form
                 }
                 if(rect.Top<sortBounds.Top || rect.Bottom>sortBounds.Bottom){Hide();return;}
                 if(Bounds!=rect)Bounds=rect;
-                if(!Visible)Show();
-                // Place the helper immediately above the panel in desktop stacking order.
-                var above=GetWindow(panelWindow,3); // GW_HWNDPREV
-                if(above!=Handle)SetWindowPos(Handle,above,0,0,0,0,0x13);
+                ShowRowOverlay(panelWindow);
             } catch(Exception ex){trackedList=IntPtr.Zero;listHandle=IntPtr.Zero;Debug.WriteLine(ex);Hide();} finally {busy=false;}
         };
         insertion.OnPointerUpdate=UpdatePointer;
@@ -295,13 +469,62 @@ partial class ListHighlighter : Form
             TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
             TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
     }
-    [STAThread] static void Main(){
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern IntPtr CreateWindowEx(int exStyle,string className,string title,int style,
+        int x,int y,int width,int height,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr parameter);
+    [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr window);
+
+    static void RunWindowTest(bool popup){
+        IntPtr parent=IntPtr.Zero;
+        foreach(var process in Process.GetProcessesByName("vMix64")){
+            using(process){
+                if(parent==IntPtr.Zero)parent=process.MainWindowHandle;
+            }
+        }
+        if(parent==IntPtr.Zero)return;
+        var area=Screen.FromHandle(parent).WorkingArea;
+        var title=popup?"vMix Popup Window Test":"vMix Child Window Test";
+        int style=popup?unchecked((int)0x90000001):0x50000001;
+        int exStyle=popup?0x08000088:0;
+        var child=CreateWindowEx(exStyle,"STATIC",popup?"Popup test":"Child test",style,
+            popup?area.Right-76:8,popup?area.Top+12:8,64,64,
+            parent,IntPtr.Zero,GetModuleHandle(null),IntPtr.Zero);
+        if(child==IntPtr.Zero){
+            MessageBox.Show(new System.ComponentModel.Win32Exception().Message,title);
+            return;
+        }
+        try{
+            using(var status=new NotifyIcon{Icon=SystemIcons.Application,Text=title,Visible=true})
+            using(var menu=new ContextMenu(new[]{new MenuItem("Stop Window Test",(s,e)=>Application.Exit())})){
+                status.ContextMenu=menu;
+                Application.Run();
+            }
+        }finally{if(IsWindow(child))DestroyWindow(child);}
+    }
+
+    [STAThread] static void Main(string[] args){
+        if(args.Length==1 && args[0]=="--floating-window-test"){
+            Application.EnableVisualStyles();
+            using(var window=new Form{Text="vMix Floating Window Test",TopMost=true,
+                FormBorderStyle=FormBorderStyle.FixedToolWindow,ClientSize=new Size(110,40),
+                StartPosition=FormStartPosition.Manual,
+                Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-160,12)}){
+                window.Controls.Add(new Label{Text="Floating test",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter});
+                Application.Run(window);
+            }
+            return;
+        }
+        if(args.Length==1 && (args[0]=="--child-window-test" || args[0]=="--popup-window-test")){
+            Application.EnableVisualStyles();
+            RunWindowTest(args[0]=="--popup-window-test");
+            return;
+        }
         using(var mutex=new Mutex(false,@"Local\vMixListHighlighter")){
             if(!mutex.WaitOne(0))return;
             SetThreadDpiAwarenessContext(new IntPtr(-4));
             Application.EnableVisualStyles();
             using(var helper=new ListHighlighter()){
-                try{Application.Run();}finally{UnhookWindowsHookEx(helper.mouseHook);helper.timer.Stop();helper.tray.Dispose();helper.api.Dispose();}
+                try{Application.Run();}finally{UnhookWindowsHookEx(helper.mouseHook);helper.timer.Stop();foreach(var window in helper.fadedWindows.Keys.ToArray()){if(IsWindow(window)){try{helper.SetWindowFaded(window,false);}catch(Exception ex){Debug.WriteLine(ex);}}}helper.tray.Dispose();helper.api.Dispose();}
             }
         }
     }

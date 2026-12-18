@@ -37,9 +37,7 @@ partial class ListHighlighter {
         var row=new Rectangle(sortBounds.Left,sortBounds.Top+(index-top)*rowHeight,sortBounds.Width,rowHeight);
         if(!sortBounds.Contains(row)){Hide();return;}
         if(Bounds!=row)Bounds=row;
-        if(!Visible)Show();
-        var above=GetWindow(trackedWindow,3);
-        if(above!=Handle)SetWindowPos(Handle,above,0,0,0,0,0x13);
+        ShowRowOverlay(trackedWindow);
     }
     readonly System.Windows.Forms.Timer dragTimer=new System.Windows.Forms.Timer {Interval=30};
     bool pointerUpdateQueued;
@@ -54,6 +52,7 @@ partial class ListHighlighter {
         PaintInsertion();
     }
     void UpdateDragDisplay(object sender,EventArgs e){
+        if(Visible && !RowIsUncovered())Hide();
         FollowScroll();
         bool down=GetAsyncKeyState(1)<0;
         if(down && !buttonWasDown && gesture==null && pendingDrop==null && !movingItems)
