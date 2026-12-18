@@ -9,19 +9,20 @@ A Windows tray app that highlights the current clip in the vMix List panel and l
 - **Drag-and-drop sorting.** Drag a clip to the gold insertion line. Use Ctrl-click for individual clips or Shift-click for a range, then drag the selection as a group. Clips keep their relative order. Release outside the list to cancel.
 - **Mouse-wheel scrolling.** The helper adds wheel scrolling on vMix 29 and uses native scrolling on vMix 30.
 
-The images below are illustrated walkthroughs.
-
 ![Playback highlighting example](docs/images/playback.png)
 
-![Animation showing a clip dragged to the gold insertion line](docs/images/sort.gif)
+### Video demos
+
+- [Playing](docs/videos/playing.mp4) shows the red playback highlight.
+- [Stopped](docs/videos/stopped.mp4) shows the blue highlight while playback is stopped.
+- [Drag and drop](docs/videos/drag-and-drop.mp4) shows reordering with the gold insertion line.
+- [Original vMix behavior](docs/videos/original.mp4) shows the native list selection for comparison.
 
 ## Fix Rootic Audio on Browser Input
 
 Open an input's gear window, then select it under **Pin and Hide vMix Window** in the tray menu. The native settings window stays on top, becomes nearly invisible and click-through, and disappears from the taskbar. Select it again to restore it.
 
 For automatic pinning, name a transparent Colour input **`PINANDHIDEME`** and open its gear window. This can help on systems where Web Browser Input audio distorts when vMix is covered. Opening another input's gear restores the shared settings window and removes its always-on-top setting. Reopen the named input's gear window to reapply the workaround.
-
-![Animation showing automatic pinning and restoration when switching inputs](docs/images/pin.gif)
 
 ## Run
 
