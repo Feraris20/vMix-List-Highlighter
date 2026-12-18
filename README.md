@@ -46,14 +46,13 @@ The [Windows build workflow](https://github.com/Feraris20/vMix-List-Highlighter/
 
 ## Release
 
-Update the changelog and push the release commit to `main`. Tag that commit with the release version, for example:
+Update the changelog and push the release commit to `main`. Run the release command with a new version.
 
 ```powershell
-git tag -a v1.1.0 -m "vMix List Highlighter v1.1.0"
-git push origin v1.1.0
+gh workflow run release.yml --ref main -f version=v1.1.0
 ```
 
-The [Windows release workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/release.yml) builds the tagged commit and attaches a portable Windows x64 ZIP to a draft release. Review the asset and notes on the [Releases page](https://github.com/Feraris20/vMix-List-Highlighter/releases), then publish the draft.
+The [Windows release workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/release.yml) builds the selected commit and attaches a portable Windows x64 ZIP to a draft release. You can also use **Run workflow** and enter the version on that page. Review the asset and notes on the [Releases page](https://github.com/Feraris20/vMix-List-Highlighter/releases), then publish the draft.
 
 ## Compatibility
 
