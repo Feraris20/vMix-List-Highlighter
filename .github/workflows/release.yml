@@ -33,11 +33,12 @@ jobs:
         shell: powershell
         run: .\build.ps1
       - name: Package and publish release
-        shell: powershell
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
+          $PSNativeCommandUseErrorActionPreference = $false
           $tag = $env:RELEASE_VERSION
           $zip = "vMix-List-Highlighter-$tag-windows-x64.zip"
           Compress-Archive -LiteralPath ListHighlighter.exe -DestinationPath $zip
