@@ -2,6 +2,8 @@
 
 A Windows tray app that highlights the current clip in the vMix List panel and lets you reorder clips by dragging them.
 
+**[Download the latest Windows x64 release](https://github.com/Feraris20/vMix-List-Highlighter/releases/latest)** from GitHub. Under **Assets**, download the Windows x64 ZIP and extract `ListHighlighter.exe`.
+
 ## Features
 
 - **Playback colors.** The current filename appears in bold white on red while playing and on blue when paused or finished. Disabled clips receive no highlight.
@@ -9,33 +11,33 @@ A Windows tray app that highlights the current clip in the vMix List panel and l
 - **Drag-and-drop sorting.** Drag a clip to the gold insertion line. Use Ctrl-click for individual clips or Shift-click for a range, then drag the selection as a group. Clips keep their relative order. Release outside the list to cancel.
 - **Mouse-wheel scrolling.** The helper adds wheel scrolling on vMix 29 and uses native scrolling on vMix 30.
 
-![Playback highlighting example](docs/images/playback.png)
+
 
 ### Video demos
-
-#### Playing
-
-![Red highlight following the playing clip](docs/images/demo-playing.gif)
-
-[Open playing MP4](docs/videos/playing.mp4)
-
-#### Stopped
-
-![Blue highlight showing the loaded clip while playback is stopped](docs/images/demo-stopped.gif)
-
-[Open stopped MP4](docs/videos/stopped.mp4)
-
-#### Drag and drop
-
-![Reordering a clip using the gold insertion line](docs/images/demo-drag-and-drop.gif)
-
-[Open drag-and-drop MP4](docs/videos/drag-and-drop.mp4)
 
 #### Original vMix behavior
 
 ![Native vMix list selection for comparison](docs/images/demo-original.gif)
 
-[Open original vMix MP4](docs/videos/original.mp4)
+
+#### Playing
+
+![Red highlight following the playing clip](docs/images/demo-playing.gif)
+
+
+#### Stopped
+
+![Blue highlight showing the loaded clip while playback is stopped](docs/images/demo-stopped.gif)
+
+
+#### Drag and drop
+
+![Reordering a clip using the gold insertion line](docs/images/demo-drag-and-drop.gif)
+
+
+
+
+
 
 ## Fix Rootic Audio on Browser Input
 
