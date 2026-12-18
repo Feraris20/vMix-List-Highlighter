@@ -13,10 +13,29 @@ A Windows tray app that highlights the current clip in the vMix List panel and l
 
 ### Video demos
 
-- [Playing](docs/videos/playing.mp4) shows the red playback highlight.
-- [Stopped](docs/videos/stopped.mp4) shows the blue highlight while playback is stopped.
-- [Drag and drop](docs/videos/drag-and-drop.mp4) shows reordering with the gold insertion line.
-- [Original vMix behavior](docs/videos/original.mp4) shows the native list selection for comparison.
+#### Playing
+
+![Red highlight following the playing clip](docs/images/demo-playing.gif)
+
+[Open playing MP4](docs/videos/playing.mp4)
+
+#### Stopped
+
+![Blue highlight showing the loaded clip while playback is stopped](docs/images/demo-stopped.gif)
+
+[Open stopped MP4](docs/videos/stopped.mp4)
+
+#### Drag and drop
+
+![Reordering a clip using the gold insertion line](docs/images/demo-drag-and-drop.gif)
+
+[Open drag-and-drop MP4](docs/videos/drag-and-drop.mp4)
+
+#### Original vMix behavior
+
+![Native vMix list selection for comparison](docs/images/demo-original.gif)
+
+[Open original vMix MP4](docs/videos/original.mp4)
 
 ## Fix Rootic Audio on Browser Input
 
