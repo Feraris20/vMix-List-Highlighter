@@ -65,16 +65,6 @@ The script writes `ListHighlighter.exe` into the project folder.
 
 The [Windows build workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/build.yml) also runs on pushes, pull requests, and manual requests. Download the executable from the successful run's **Artifacts** section.
 
-## Release
-
-Update the changelog and push the release commit to `main`. Run the release command with a new version.
-
-```powershell
-gh workflow run release.yml --ref main -f version=v1.1.0
-```
-
-The [Windows release workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/release.yml) builds the selected commit and publishes a GitHub release with a portable Windows x64 ZIP. You can also use **Run workflow** and enter the version on that page. Find the published ZIP and notes on the [Releases page](https://github.com/Feraris20/vMix-List-Highlighter/releases).
-
 ## Compatibility
 
 Highlighting and sorting have been tested on vMix 29 and 30. Native scrolling was verified on vMix 30.0.0.39. The latest version-detection change for vMix 29 was tested with a Windows list control; a live vMix 29 retest is pending.
