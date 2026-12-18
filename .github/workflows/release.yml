@@ -1,0 +1,27 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build Windows x64 executable
+        shell: powershell
+        run: .\build.ps1
+      - name: Package and draft release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $zip = "vMix-List-Highlighter-$tag-windows-x64.zip"
+          Compress-Archive -LiteralPath ListHighlighter.exe -DestinationPath $zip
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "vMix List Highlighter $tag" --generate-notes
