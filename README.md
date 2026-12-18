@@ -52,7 +52,7 @@ Update the changelog and push the release commit to `main`. Run the release comm
 gh workflow run release.yml --ref main -f version=v1.1.0
 ```
 
-The [Windows release workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/release.yml) builds the selected commit and attaches a portable Windows x64 ZIP to a draft release. You can also use **Run workflow** and enter the version on that page. Review the asset and notes on the [Releases page](https://github.com/Feraris20/vMix-List-Highlighter/releases), then publish the draft.
+The [Windows release workflow](https://github.com/Feraris20/vMix-List-Highlighter/actions/workflows/release.yml) builds the selected commit and publishes a GitHub release with a portable Windows x64 ZIP. You can also use **Run workflow** and enter the version on that page. Find the published ZIP and notes on the [Releases page](https://github.com/Feraris20/vMix-List-Highlighter/releases).
 
 ## Compatibility
 
